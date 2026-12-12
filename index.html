@@ -25,7 +25,7 @@
   <button id="sos">SOS</button>
   <div id="status"></div>
   <button id="cancel">Cancel</button>
-
+<a id="send" style="display:none; text-align:center; background:#d32f2f; color:#fff; padding:22px; font-size:22px; font-weight:bold; border-radius:8px; text-decoration:none; margin:10px 0;">TAP HERE TO SEND ALERT</a>
   <div class="box">
     <h2>My emergency contacts</h2>
     <ul id="list"></ul>
@@ -85,12 +85,13 @@
         compose(contacts, "Location unavailable. Please call me.");
       }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
     }
-
     function compose(contacts, locText) {
       var msg = "EMERGENCY! I need help.\n" + locText + "\nSent: " + new Date().toLocaleString();
       var nums = contacts.map(function (c) { return c.phone; }).join(",");
-      setStatus("Opening messages. Tap Send.");
-      window.location.href = "sms:" + nums + "?body=" + encodeURIComponent(msg);
+      var a = document.getElementById("send");
+      a.href = "sms:" + nums + "?body=" + encodeURIComponent(msg);
+      a.style.display = "block";
+      setStatus("Tap the red button below to open your messages.");
     }
 
     document.getElementById("sos").onclick = function () {
