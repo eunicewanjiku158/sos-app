@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="manifest" href="manifest.json">
+  <title>SOS</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 500px; margin: 0 auto; padding: 20px; background: #fff; color: #222; }
+    h1 { text-align: center; }
+    #sos { display: block; margin: 20px auto; width: 220px; height: 220px; border-radius: 50%; border: none;
+           background: #d32f2f; color: white; font-size: 48px; font-weight: bold; cursor: pointer;
+           box-shadow: 0 6px 16px rgba(0,0,0,.3); }
+    #status { text-align: center; font-size: 18px; min-height: 28px; margin-bottom: 10px; }
+    #cancel { display: none; margin: 0 auto 20px; padding: 12px 30px; font-size: 18px; }
+    .box { background: #f2f6fa; padding: 15px; border-radius: 8px; margin-top: 20px; }
+    input { width: 100%; padding: 10px; margin: 5px 0; font-size: 16px; box-sizing: border-box; }
+    button.small { padding: 10px 16px; font-size: 16px; }
+    li { margin: 8px 0; }
+    .del { margin-left: 10px; color: #d32f2f; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>Emergency SOS</h1>
+  <button id="sos">SOS</button>
+  <div id="status"></div>
+  <button id="cancel">Cancel</button>
+
+  <div class="box">
+    <h2>My emergency contacts</h2>
+    <ul id="list"></ul>
+    <input id="cname" placeholder="Name">
+    <input id="cphone" placeholder="Phone e.g. +254712345678" inputmode="tel">
+    <button class="small" id="add">Add contact</button>
+  </div>
+
+  <p style="font-size:14px;color:#555;">In immediate danger, also call 999 or 112.</p>
+
+  <script>
+    var KEY = "sosContacts";
+    var timer = null;
+
+    function load() {
+      try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; }
+    }
+    function save(c) { localStorage.setItem(KEY, JSON.stringify(c)); }
+
+    function render() {
+      var list = document.getElementById("list");
+      list.innerHTML = "";
+      load().forEach(function (c, i) {
+        var li = document.createElement("li");
+        li.textContent = c.name + " - " + c.phone;
+        var d = document.createElement("span");
+        d.textContent = "remove";
+        d.className = "del";
+        d.onclick = function () { var a = load(); a.splice(i, 1); save(a); render(); };
+        li.appendChild(d);
+        list.appendChild(li);
+      });
+    }
+
+    document.getElementById("add").onclick = function () {
+      var n = document.getElementById("cname").value.trim();
+      var p = document.getElementById("cphone").value.trim().replace(/\s+/g, "");
+      if (!n || !p) { alert("Enter a name and phone number"); return; }
+      var a = load(); a.push({ name: n, phone: p }); save(a);
+      document.getElementById("cname").value = "";
+      document.getElementById("cphone").value = "";
+      render();
+    };
+
+    function setStatus(t) { document.getElementById("status").textContent = t; }
+
+    function sendAlert() {
+      var contacts = load();
+      if (contacts.length === 0) { setStatus("Add at least one contact first."); return; }
+      setStatus("Getting your location...");
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        var lat = pos.coords.latitude.toFixed(6);
+        var lng = pos.coords.longitude.toFixed(6);
+        var acc = Math.round(pos.coords.accuracy);
+        compose(contacts, "Location: " + lat + "," + lng + " (accuracy about " + acc + "m)\nMap: https://maps.google.com/?q=" + lat + "," + lng);
+      }, function () {
+        compose(contacts, "Location unavailable. Please call me.");
+      }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+    }
+
+    function compose(contacts, locText) {
+      var msg = "EMERGENCY! I need help.\n" + locText + "\nSent: " + new Date().toLocaleString();
+      var nums = contacts.map(function (c) { return c.phone; }).join(",");
+      setStatus("Opening messages. Tap Send.");
+      window.location.href = "sms:" + nums + "?body=" + encodeURIComponent(msg);
+    }
+
+    document.getElementById("sos").onclick = function () {
+      if (timer) return;
+      var s = 5;
+      document.getElementById("cancel").style.display = "block";
+      setStatus("Sending in " + s + "...");
+      timer = setInterval(function () {
+        s--;
+        if (s <= 0) {
+          clearInterval(timer); timer = null;
+          document.getElementById("cancel").style.display = "none";
+          sendAlert();
+        } else {
+          setStatus("Sending in " + s + "...");
+        }
+      }, 1000);
+    };
+
+    document.getElementById("cancel").onclick = function () {
+      clearInterval(timer); timer = null;
+      document.getElementById("cancel").style.display = "none";
+      setStatus("Cancelled.");
+    };
+
+    if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js"); }
+    render();
+  </script>
+</body>
+</html>
